@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verso — read anything, simply, aloud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#182420;
+    --ink-soft:#3b4a44;
+    --paper:#efe9db;
+    --paper-hi:#f8f4e9;
+    --forest:#122019;
+    --forest-2:#182b22;
+    --brass:#c99a3e;
+    --brass-hi:#e0b65c;
+    --teal:#4fa98b;
+    --teal-dim:#3a7d67;
+    --line:rgba(239,233,219,0.14);
+    --radius:14px;
+    --shadow: 0 20px 50px -20px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, #1c3128 0%, transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 0%, #1a2b23 0%, transparent 55%),
+      var(--forest);
+    color:var(--paper);
+    font-family:'Manrope',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px;}
+
+  header.top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:26px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:baseline;gap:12px;}
+  .brand .mark{
+    font-family:'Fraunces',serif; font-weight:600; font-size:30px; letter-spacing:-0.01em;
+    color:var(--paper-hi);
+  }
+  .brand .tag{font-size:12.5px; color:var(--brass-hi); letter-spacing:0.08em; text-transform:uppercase; font-weight:700;}
+  .eyebrow{font-size:12.5px; color:#8fa89c; max-width:360px; line-height:1.5; text-align:right;}
+
+  .grid{display:grid; grid-template-columns: 1.5fr 1fr; gap:22px;}
+  @media (max-width:920px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--forest-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:22px;
+  }
+  .panel h2{
+    font-family:'Fraunces',serif; font-weight:500; font-size:16.5px; margin:0 0 14px;
+    color:var(--brass-hi); display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 .num{
+    font-family:'Manrope',sans-serif; font-size:11px; font-weight:800;
+    color:var(--forest); background:var(--brass); border-radius:6px; padding:2px 6px;
+  }
+
+  /* Upload zone */
+  .dropzone{
+    border:1.5px dashed rgba(201,154,62,0.45);
+    border-radius:12px; padding:26px 18px; text-align:center; cursor:pointer;
+    transition:border-color .15s, background .15s;
+    background:rgba(201,154,62,0.03);
+  }
+  .dropzone:hover, .dropzone.drag{border-color:var(--brass-hi); background:rgba(201,154,62,0.08);}
+  .dropzone svg{width:30px;height:30px; margin-bottom:8px; opacity:0.85;}
+  .dropzone .main{font-size:14.5px; font-weight:600; color:var(--paper-hi);}
+  .dropzone .sub{font-size:12.5px; color:#8fa89c; margin-top:5px;}
+  input[type=file]{display:none;}
+
+  .filerow{display:flex; align-items:center; gap:10px; margin-top:14px; font-size:13px; color:#c8dcd2;}
+  .filerow .dot{width:7px;height:7px;border-radius:50%;background:var(--teal); flex:none;}
+  .ocr-lang{margin-top:12px; display:flex; align-items:center; gap:8px; font-size:12.5px; color:#8fa89c;}
+
+  select, .btn, input[type=range]{
+    font-family:'Manrope',sans-serif;
+  }
+  select{
+    background:var(--forest); color:var(--paper-hi); border:1px solid var(--line);
+    border-radius:8px; padding:7px 9px; font-size:13px; outline:none; cursor:pointer;
+  }
+  select:focus, .btn:focus-visible, .dropzone:focus-visible{outline:2px solid var(--brass-hi); outline-offset:2px;}
+
+  .btn{
+    border:1px solid var(--line); background:var(--forest); color:var(--paper-hi);
+    border-radius:9px; padding:9px 14px; font-size:13.5px; font-weight:700; cursor:pointer;
+    display:inline-flex; align-items:center; gap:7px; transition:transform .1s, background .15s, border-color .15s;
+  }
+  .btn:hover{border-color:var(--brass-hi); background:#1e352b;}
+  .btn:active{transform:scale(0.97);}
+  .btn.primary{background:var(--brass); color:var(--forest); border-color:var(--brass);}
+  .btn.primary:hover{background:var(--brass-hi);}
+  .btn.ghost{background:transparent;}
+  .btn:disabled{opacity:0.4; cursor:not-allowed; transform:none;}
+
+  /* Reader */
+  .reader-card{
+    background:var(--paper); color:var(--ink); border-radius:12px;
+    padding:26px 26px 22px; min-height:220px; max-height:520px; overflow-y:auto;
+    font-family:'Source Serif 4', serif; font-size:17px; line-height:1.7;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+    scroll-behavior:smooth;
+  }
+  .reader-card::-webkit-scrollbar{width:9px;}
+  .reader-card::-webkit-scrollbar-thumb{background:#d8cfb4; border-radius:6px;}
+  .reader-card .placeholder{color:#8a8270; font-style:italic; font-size:15px;}
+  .reader-card span.sent{
+    cursor:pointer; border-radius:3px; padding:0 1px; transition:background .15s;
+  }
+  .reader-card span.sent:hover{background:rgba(201,154,62,0.18);}
+  .reader-card span.sent.active{
+    background:var(--brass); color:var(--forest); box-shadow:0 0 0 2px var(--brass);
+  }
+
+  .toolbar{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;}
+
+  /* Mode tabs */
+  .tabs{display:flex; gap:6px; margin-bottom:16px; background:var(--forest); border:1px solid var(--line); border-radius:9px; padding:3px;}
+  .tabs button{
+    flex:1; border:none; background:transparent; color:#8fa89c; font-family:'Manrope',sans-serif;
+    font-size:13px; font-weight:700; padding:8px 10px; border-radius:7px; cursor:pointer; transition:background .15s,color .15s;
+  }
+  .tabs button.active{background:var(--brass); color:var(--forest);}
+  .mode-pane{display:none;}
+  .mode-pane.active{display:block;}
+  .swap-row{display:flex; align-items:center; gap:8px; margin-bottom:12px;}
+  .swap-row select{flex:1;}
+  .swapbtn{
+    width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:transparent;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none;
+  }
+  .swapbtn:hover{border-color:var(--brass-hi);}
+  .swapbtn svg{width:13px;height:13px; fill:var(--paper-hi);}
+
+  /* Simplify controls */
+  .row{display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;}
+  .row label{font-size:12.5px; color:#8fa89c; min-width:96px;}
+
+  .check-row{display:flex; align-items:flex-start; gap:9px; margin-bottom:12px; font-size:12.5px; color:#c8dcd2; line-height:1.4;}
+  .check-row input{margin-top:2px; accent-color:var(--brass); flex:none;}
+  .check-row .hint{display:block; color:#6d8579; font-size:11.5px; margin-top:2px;}
+  .badge-natural{
+    display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:0.04em;
+    color:var(--forest); background:var(--teal); border-radius:4px; padding:1px 5px; margin-right:6px; vertical-align:1px;
+  }
+  .progresswrap{margin-top:10px; height:5px; border-radius:3px; background:rgba(255,255,255,0.08); overflow:hidden; display:none;}
+  .progresswrap.show{display:block;}
+  .progressbar{height:100%; width:0%; background:linear-gradient(90deg,var(--teal-dim),var(--teal)); transition:width .2s;}
+  .status{font-size:12px; color:#8fa89c; margin-top:8px; min-height:14px;}
+
+  /* Voice panel */
+  .voicebox .row label{min-width:70px;}
+  .rangewrap{display:flex; align-items:center; gap:8px; flex:1;}
+  input[type=range]{flex:1; accent-color:var(--brass);}
+  .rangeval{font-size:12px; color:var(--brass-hi); width:32px; text-align:right;}
+
+  /* Waveform signature */
+  .waveform{display:flex; align-items:flex-end; gap:3px; height:26px; margin-left:4px;}
+  .waveform span{
+    width:3px; background:var(--teal); border-radius:2px; height:6px;
+    animation:none;
+  }
+  .waveform.live span{animation:bar 0.9s ease-in-out infinite;}
+  .waveform span:nth-child(1){animation-delay:0s;}
+  .waveform span:nth-child(2){animation-delay:0.12s;}
+  .waveform span:nth-child(3){animation-delay:0.24s;}
+  .waveform span:nth-child(4){animation-delay:0.36s;}
+  .waveform span:nth-child(5){animation-delay:0.48s;}
+  @keyframes bar{
+    0%,100%{height:6px;}
+    50%{height:24px;}
+  }
+
+  .playbar{display:flex; align-items:center; gap:10px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line);}
+  .playbtn{
+    width:44px; height:44px; border-radius:50%; background:var(--brass); border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex:none; transition:transform .1s, background .15s;
+  }
+  .playbtn:hover{background:var(--brass-hi);}
+  .playbtn:active{transform:scale(0.94);}
+  .playbtn svg{width:18px;height:18px; fill:var(--forest);}
+  .iconbtn{
+    width:36px;height:36px;border-radius:50%; background:transparent; border:1px solid var(--line); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .iconbtn svg{width:14px;height:14px; fill:var(--paper-hi);}
+  .iconbtn:hover{border-color:var(--brass-hi);}
+
+  footer.note{margin-top:26px; font-size:12px; color:#6d8579; text-align:center; line-height:1.6;}
+  a.note-link{color:var(--brass-hi);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">Verso</span>
+      <span class="tag">read anything, aloud</span>
+    </div>
+    <div class="eyebrow">Upload a document or paste a screenshot. Verso pulls out the text, can rewrite it in plain language, and reads it back in the voice and language you choose.</div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT: source + reader -->
+    <div class="col-left">
+      <div class="panel" style="margin-bottom:18px;">
+        <h2><span class="num">1</span> Add something to read</h2>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a file or paste a screenshot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#c99a3e" stroke-width="1.6"><path d="M12 16V4M12 4L7 9M12 4l5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <div class="main">Drop a file, click to browse, or paste (Ctrl/Cmd+V) a screenshot</div>
+          <div class="sub">PDF · Word (.docx) · Text · PNG / JPG screenshots</div>
+        </div>
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp">
+
+        <div class="ocr-lang">
+          <span>Screenshot text is in:</span>
+          <select id="ocrLang">
+            <option value="eng">English</option>
+            <option value="hin">Hindi</option>
+            <option value="kan">Kannada</option>
+            <option value="tam">Tamil</option>
+            <option value="tel">Telugu</option>
+            <option value="fra">French</option>
+            <option value="deu">German</option>
+            <option value="spa">Spanish</option>
+          </select>
+        </div>
+
+        <div class="filerow" id="fileRow" style="display:none;">
+          <span class="dot"></span><span id="fileName"></span>
+        </div>
+        <div class="progresswrap" id="extractProgressWrap"><div class="progressbar" id="extractProgress"></div></div>
+        <div class="status" id="extractStatus"></div>
+      </div>
+
+      <div class="panel">
+        <h2><span class="num">2</span> Extracted text</h2>
+        <div class="reader-card" id="reader">
+          <span class="placeholder">Nothing here yet — upload a document or screenshot above, and the text will appear here, ready to simplify and read aloud.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: controls -->
+    <div class="col-right">
+      <div class="panel" style="margin-bottom:18px;">
+        <h2><span class="num">3</span> Simplify or translate</h2>
+
+        <div class="tabs" role="tablist">
+          <button type="button" id="tabSimplify" class="active" role="tab" aria-selected="true">Simplify</button>
+          <button type="button" id="tabTranslate" role="tab" aria-selected="false">Translate</button>
+        </div>
+
+        <div class="mode-pane active" id="paneSimplify">
+          <div class="row">
+            <label for="targetLang">Rewrite as</label>
+            <select id="targetLang" style="flex:1;">
+              <option value="English">Simple English (easy words)</option>
+              <option value="Hindi">Simple Hindi</option>
+              <option value="Kannada">Simple Kannada</option>
+              <option value="Tamil">Simple Tamil</option>
+              <option value="Telugu">Simple Telugu</option>
+              <option value="French">Simple French</option>
+              <option value="Spanish">Simple Spanish</option>
+              <option value="German">Simple German</option>
+            </select>
+          </div>
+          <button class="btn primary" id="simplifyBtn" disabled style="width:100%; justify-content:center;">Rewrite in plain language</button>
+          <div class="progresswrap" id="simplifyProgressWrap"><div class="progressbar" id="simplifyProgress"></div></div>
+          <div class="status" id="simplifyStatus"></div>
+        </div>
+
+        <div class="mode-pane" id="paneTranslate">
+          <div class="swap-row">
+            <select id="fromLang" style="flex:1;">
+              <option value="auto">Detect language</option>
+              <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Telugu">Telugu</option>
+              <option value="French">French</option>
+              <option value="Spanish">Spanish</option>
+              <option value="German">German</option>
+            </select>
+            <button type="button" class="swapbtn" id="swapLangBtn" aria-label="Swap languages">
+              <svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3 1.4-1.4L21.8 8l-5.4 5.4L15 12l3-3H7zm10 10H6l3 3-1.4 1.4L2.2 16l5.4-5.4L9 12l-3 3h11z"/></svg>
+            </button>
+            <select id="toLang" style="flex:1;">
+              <option value="Hindi">Hindi</option>
+              <option value="English">English</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Telugu">Telugu</option>
+              <option value="French">French</option>
+              <option value="Spanish">Spanish</option>
+              <option value="German">German</option>
+            </select>
+          </div>
+          <button class="btn primary" id="translateBtn" disabled style="width:100%; justify-content:center;">Translate full text</button>
+          <div class="progresswrap" id="translateProgressWrap"><div class="progressbar" id="translateProgress"></div></div>
+          <div class="status" id="translateStatus"></div>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn ghost" id="useOriginalBtn" disabled>Use original text instead</button>
+        </div>
+      </div>
+
+      <div class="panel voicebox">
+        <h2><span class="num">4</span> Voice &amp; reading</h2>
+
+        <div class="row">
+          <label for="voiceSelect">Voice</label>
+          <select id="voiceSelect" style="flex:1;"></select>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="preferNatural" checked>
+          <span><span class="badge-natural">Natural</span>Prefer natural-sounding voices
+            <span class="hint">Puts higher-quality "Online/Natural/Neural" voices at the top of the list — most phones and Chrome/Edge ship at least one per language.</span>
+          </span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="humanize" checked>
+          <span>Humanize reading
+            <span class="hint">Adds tiny natural pauses at commas and full stops, and slight pitch/pace variation, so it reads less like a flat robotic loop.</span>
+          </span>
+        </label>
+
+        <div class="row">
+          <label for="rate">Speed</label>
+          <div class="rangewrap">
+            <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1">
+            <span class="rangeval" id="rateVal">1.0×</span>
+          </div>
+        </div>
+        <div class="row">
+          <label for="pitch">Pitch</label>
+          <div class="rangewrap">
+            <input type="range" id="pitch" min="0.6" max="1.6" step="0.05" value="1">
+            <span class="rangeval" id="pitchVal">1.0</span>
+          </div>
+        </div>
+
+        <div class="playbar">
+          <button class="playbtn" id="playBtn" aria-label="Play" disabled>
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button class="iconbtn" id="stopBtn" aria-label="Stop" disabled>
+            <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg>
+          </button>
+          <div class="waveform" id="waveform">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="status" id="playStatus" style="margin:0; margin-left:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="note">
+    Extraction and reading happen in your browser. Click any sentence in the reader to start reading from there.<br>
+    Voices are provided by your browser/device — install extra language voices in your system's accessibility settings for more options, or pick a matching voice after translating.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileRow = document.getElementById('fileRow');
+  const fileName = document.getElementById('fileName');
+  const extractProgressWrap = document.getElementById('extractProgressWrap');
+  const extractProgress = document.getElementById('extractProgress');
+  const extractStatus = document.getElementById('extractStatus');
+  const reader = document.getElementById('reader');
+  const ocrLang = document.getElementById('ocrLang');
+
+  const simplifyBtn = document.getElementById('simplifyBtn');
+  const useOriginalBtn = document.getElementById('useOriginalBtn');
+  const targetLang = document.getElementById('targetLang');
+  const simplifyProgressWrap = document.getElementById('simplifyProgressWrap');
+  const simplifyProgress = document.getElementById('simplifyProgress');
+  const simplifyStatus = document.getElementById('simplifyStatus');
+
+  const tabSimplify = document.getElementById('tabSimplify');
+  const tabTranslate = document.getElementById('tabTranslate');
+  const paneSimplify = document.getElementById('paneSimplify');
+  const paneTranslate = document.getElementById('paneTranslate');
+  const fromLang = document.getElementById('fromLang');
+  const toLang = document.getElementById('toLang');
+  const swapLangBtn = document.getElementById('swapLangBtn');
+  const translateBtn = document.getElementById('translateBtn');
+  const translateProgressWrap = document.getElementById('translateProgressWrap');
+  const translateProgress = document.getElementById('translateProgress');
+  const translateStatus = document.getElementById('translateStatus');
+
+  const voiceSelect = document.getElementById('voiceSelect');
+  const preferNatural = document.getElementById('preferNatural');
+  const humanize = document.getElementById('humanize');
+  const rateInput = document.getElementById('rate');
+  const rateVal = document.getElementById('rateVal');
+  const pitchInput = document.getElementById('pitch');
+  const pitchVal = document.getElementById('pitchVal');
+  const playBtn = document.getElementById('playBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const waveform = document.getElementById('waveform');
+  const playStatus = document.getElementById('playStatus');
+
+  let originalText = '';
+  let activeText = '';   // text currently loaded into the reader (original or simplified)
+  let sentences = [];
+  let sentenceSpans = [];
+  let currentIndex = 0;
+  let isPlaying = false;
+  let isPaused = false;
+
+  // ---------- Upload handling ----------
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' ') fileInput.click(); });
+  ['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, e => {
+    e.preventDefault(); dropzone.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, e => {
+    e.preventDefault(); dropzone.classList.remove('drag');
+  }));
+  dropzone.addEventListener('drop', e => {
+    if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => {
+    if(fileInput.files.length) handleFile(fileInput.files[0]);
+  });
+  window.addEventListener('paste', e => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if(!items) return;
+    for(const item of items){
+      if(item.type.indexOf('image') !== -1){
+        const file = item.getAsFile();
+        if(file) handleFile(file);
+        break;
+      }
+    }
+  });
+
+  function setExtractProgress(pct, label){
+    extractProgressWrap.classList.add('show');
+    extractProgress.style.width = pct + '%';
+    extractStatus.textContent = label || '';
+  }
+  function clearExtractProgress(){
+    extractProgressWrap.classList.remove('show');
+    extractProgress.style.width = '0%';
+  }
+
+  async function handleFile(file){
+    fileRow.style.display = 'flex';
+    fileName.textContent = file.name || 'Pasted screenshot';
+    extractStatus.textContent = '';
+    setExtractProgress(5, 'Reading file…');
+    simplifyBtn.disabled = true;
+    useOriginalBtn.disabled = true;
+    playBtn.disabled = true;
+
+    try{
+      let text = '';
+      const type = (file.type || '').toLowerCase();
+      const name = (file.name || '').toLowerCase();
+
+      if(type === 'application/pdf' || name.endsWith('.pdf')){
+        text = await extractPdf(file);
+      } else if(name.endsWith('.docx') || type.includes('word')){
+        text = await extractDocx(file);
+      } else if(type.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(name)){
+        text = await extractImage(file);
+      } else {
+        text = await file.text();
+        setExtractProgress(100, 'Done');
+      }
+
+      text = (text || '').trim();
+      if(!text){
+        extractStatus.textContent = "Couldn't find any text in that file. Try a clearer screenshot or a different file.";
+        clearExtractProgress();
+        return;
+      }
+
+      originalText = text;
+      loadTextIntoReader(text);
+      simplifyBtn.disabled = false;
+      translateBtn.disabled = false;
+      useOriginalBtn.disabled = false;
+      playBtn.disabled = false;
+      extractStatus.textContent = 'Extracted ' + text.length.toLocaleString() + ' characters.';
+      setTimeout(clearExtractProgress, 800);
+    } catch(err){
+      console.error(err);
+      extractStatus.textContent = 'Something went wrong reading that file: ' + err.message;
+      clearExtractProgress();
+    }
+  }
+
+  async function extractPdf(file){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+    let out = [];
+    for(let i=1; i<=pdf.numPages; i++){
+      setExtractProgress(10 + (i/pdf.numPages)*85, 'Reading page ' + i + ' of ' + pdf.numPages + '…');
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items.map(it => it.str);
+      out.push(strings.join(' '));
+    }
+    return out.join('\n\n');
+  }
+
+  async function extractDocx(file){
+    setExtractProgress(30, 'Reading Word document…');
+    const buf = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({arrayBuffer: buf});
+    setExtractProgress(100, 'Done');
+    return result.value;
+  }
+
+  async function extractImage(file){
+    const lang = ocrLang.value || 'eng';
+    const result = await Tesseract.recognize(file, lang, {
+      logger: m => {
+        if(m.status === 'recognizing text'){
+          setExtractProgress(10 + m.progress*85, 'Reading screenshot… ' + Math.round(m.progress*100) + '%');
+        } else if(m.status){
+          setExtractProgress(8, m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…');
+        }
+      }
+    });
+    return result.data.text;
+  }
+
+  // ---------- Reader rendering ----------
+  function splitSentences(text){
+    return text
+      .replace(/\s+/g,' ')
+      .trim()
+      .match(/[^.!?\n]+[.!?]+(\s|$)|[^.!?\n]+$/g) || [text];
+  }
+
+  function loadTextIntoReader(text){
+    stopReading();
+    activeText = text;
+    sentences = splitSentences(text).map(s => s.trim()).filter(Boolean);
+    reader.innerHTML = '';
+    sentenceSpans = sentences.map((s, i) => {
+      const span = document.createElement('span');
+      span.className = 'sent';
+      span.textContent = s + ' ';
+      span.dataset.index = i;
+      span.addEventListener('click', () => {
+        currentIndex = i;
+        startReadingFrom(i);
+      });
+      reader.appendChild(span);
+      return span;
+    });
+  }
+
+  // ---------- Simplify / translate via Claude ----------
+  function chunkText(text, maxLen){
+    const parts = splitSentences(text);
+    const chunks = [];
+    let cur = '';
+    for(const p of parts){
+      if((cur + p).length > maxLen && cur){
+        chunks.push(cur);
+        cur = p;
+      } else {
+        cur += p;
+      }
+    }
+    if(cur) chunks.push(cur);
+    return chunks;
+  }
+
+  async function callClaude(prompt){
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{role:'user', content: prompt}]
+      })
+    });
+    const data = await response.json();
+    if(data.error) throw new Error(data.error.message || 'API error');
+    return (data.content || []).map(b => b.text || '').join('\n').trim();
+  }
+
+  simplifyBtn.addEventListener('click', async () => {
+    if(!originalText) return;
+    simplifyBtn.disabled = true;
+    simplifyStatus.textContent = '';
+    simplifyProgressWrap.classList.add('show');
+    const lang = targetLang.value;
+    const chunks = chunkText(originalText, 2800);
+    let results = [];
+    try{
+      for(let i=0; i<chunks.length; i++){
+        simplifyProgress.style.width = ((i/chunks.length)*100) + '%';
+        simplifyStatus.textContent = 'Rewriting part ' + (i+1) + ' of ' + chunks.length + '…';
+        const prompt = 'Rewrite the following passage in very simple, easy-to-understand ' + lang +
+          ' (aim for a level a 10-year-old could follow). Keep the meaning accurate and keep it complete. ' +
+          'Output only the rewritten passage, with no preamble, no notes, and no markdown formatting.\n\nPassage:\n' + chunks[i];
+        const out = await callClaude(prompt);
+        results.push(out);
+      }
+      simplifyProgress.style.width = '100%';
+      const finalText = results.join(' ');
+      loadTextIntoReader(finalText);
+      simplifyStatus.textContent = 'Rewritten in ' + lang + '. Click a sentence to start reading from there, or press play.';
+    } catch(err){
+      console.error(err);
+      simplifyStatus.textContent = "Couldn't rewrite the text: " + err.message;
+    } finally {
+      simplifyBtn.disabled = false;
+      setTimeout(() => simplifyProgressWrap.classList.remove('show'), 800);
+    }
+  });
+
+  useOriginalBtn.addEventListener('click', () => {
+    if(originalText){
+      loadTextIntoReader(originalText);
+      simplifyStatus.textContent = '';
+      translateStatus.textContent = '';
+    }
+  });
+
+  // ---------- Mode tabs ----------
+  function setMode(mode){
+    const simplifyMode = mode === 'simplify';
+    tabSimplify.classList.toggle('active', simplifyMode);
+    tabTranslate.classList.toggle('active', !simplifyMode);
+    tabSimplify.setAttribute('aria-selected', simplifyMode);
+    tabTranslate.setAttribute('aria-selected', !simplifyMode);
+    paneSimplify.classList.toggle('active', simplifyMode);
+    paneTranslate.classList.toggle('active', !simplifyMode);
+  }
+  tabSimplify.addEventListener('click', () => setMode('simplify'));
+  tabTranslate.addEventListener('click', () => setMode('translate'));
+
+  swapLangBtn.addEventListener('click', () => {
+    if(fromLang.value === 'auto') return;
+    const a = fromLang.value, b = toLang.value;
+    fromLang.value = b;
+    toLang.value = a;
+  });
+
+  // ---------- Translate via Claude ----------
+  translateBtn.addEventListener('click', async () => {
+    if(!originalText) return;
+    translateBtn.disabled = true;
+    translateStatus.textContent = '';
+    translateProgressWrap.classList.add('show');
+    const from = fromLang.value;
+    const to = toLang.value;
+    const chunks = chunkText(originalText, 2800);
+    let results = [];
+    try{
+      for(let i=0; i<chunks.length; i++){
+        translateProgress.style.width = ((i/chunks.length)*100) + '%';
+        translateStatus.textContent = 'Translating part ' + (i+1) + ' of ' + chunks.length + '…';
+        const sourceNote = from === 'auto' ? 'Detect the source language automatically.' : ('The source language is ' + from + '.');
+        const prompt = 'Translate the following passage into ' + to + '. ' + sourceNote +
+          ' Preserve the full meaning, tone, and detail — do not simplify, summarize, or omit anything. ' +
+          'Output only the translated passage, with no preamble, no notes, and no markdown formatting.\n\nPassage:\n' + chunks[i];
+        const out = await callClaude(prompt);
+        results.push(out);
+      }
+      translateProgress.style.width = '100%';
+      const finalText = results.join(' ');
+      loadTextIntoReader(finalText);
+      translateStatus.textContent = 'Translated to ' + to + '. Pick a matching voice below, then press play.';
+    } catch(err){
+      console.error(err);
+      translateStatus.textContent = "Couldn't translate the text: " + err.message;
+    } finally {
+      translateBtn.disabled = false;
+      setTimeout(() => translateProgressWrap.classList.remove('show'), 800);
+    }
+  });
+
+  // ---------- Voices ----------
+  // Higher-quality browser/OS voices tend to carry these markers in their name.
+  // Robotic-sounding "compact"/"eSpeak"-style voices tend to lack them, or say so outright.
+  const NATURAL_HINTS = ['natural','neural','online','premium','enhanced','plus','wavenet','studio'];
+  const ROBOTIC_HINTS = ['compact','espeak','robot'];
+
+  function naturalness(v){
+    const n = v.name.toLowerCase();
+    let score = 0;
+    if(NATURAL_HINTS.some(h => n.includes(h))) score += 2;
+    if(/google|microsoft/.test(n)) score += 1;
+    if(ROBOTIC_HINTS.some(h => n.includes(h))) score -= 2;
+    return score;
+  }
+
+  function populateVoices(){
+    let voices = speechSynthesis.getVoices();
+    if(preferNatural.checked){
+      voices = voices.slice().sort((a,b) => naturalness(b) - naturalness(a) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    } else {
+      voices = voices.slice().sort((a,b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    }
+    voiceSelect.innerHTML = '';
+    voices.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      const tag = (preferNatural.checked && naturalness(v) > 0) ? '★ ' : '';
+      opt.textContent = tag + v.name + ' — ' + v.lang + (v.default ? ' (default)' : '');
+      voiceSelect.appendChild(opt);
+    });
+    window.__voices = voices;
+  }
+  populateVoices();
+  if(speechSynthesis.onvoiceschanged !== undefined){
+    speechSynthesis.onvoiceschanged = populateVoices;
+  }
+  preferNatural.addEventListener('change', populateVoices);
+
+  rateInput.addEventListener('input', () => rateVal.textContent = parseFloat(rateInput.value).toFixed(2) + '×');
+  pitchInput.addEventListener('input', () => pitchVal.textContent = parseFloat(pitchInput.value).toFixed(2));
+
+  // ---------- Reading engine ----------
+  function highlight(i){
+    sentenceSpans.forEach(s => s.classList.remove('active'));
+    if(sentenceSpans[i]){
+      sentenceSpans[i].classList.add('active');
+      sentenceSpans[i].scrollIntoView({block:'center', behavior:'smooth'});
+    }
+  }
+
+  function pauseAfter(sentenceText){
+    // Longer breath after a full stop/question/exclamation, shorter after a comma or semicolon —
+    // this small gap is a big part of what makes reading feel human rather than looped.
+    const trimmed = sentenceText.trim();
+    const last = trimmed[trimmed.length - 1];
+    if(!humanize.checked) return 60;
+    if(last === '.' || last === '!' || last === '?') return 340 + Math.random()*140;
+    if(last === ',' || last === ';' || last === ':') return 180 + Math.random()*90;
+    return 120 + Math.random()*80;
+  }
+
+  function speakSentence(i){
+    if(i >= sentences.length){
+      isPlaying = false;
+      setPlayIcon(false);
+      waveform.classList.remove('live');
+      playStatus.textContent = 'Finished';
+      return;
+    }
+    currentIndex = i;
+    highlight(i);
+    const utter = new SpeechSynthesisUtterance(sentences[i]);
+    const voices = window.__voices || [];
+    const chosen = voices[parseInt(voiceSelect.value)];
+    if(chosen) utter.voice = chosen;
+
+    const baseRate = parseFloat(rateInput.value);
+    const basePitch = parseFloat(pitchInput.value);
+    if(humanize.checked){
+      // Tiny, per-sentence variation — real speech is never perfectly flat.
+      utter.rate = Math.max(0.5, baseRate + (Math.random()*0.08 - 0.04));
+      utter.pitch = Math.max(0.5, basePitch + (Math.random()*0.1 - 0.05));
+    } else {
+      utter.rate = baseRate;
+      utter.pitch = basePitch;
+    }
+
+    utter.onend = () => {
+      if(!isPlaying || isPaused) return;
+      setTimeout(() => { if(isPlaying && !isPaused) speakSentence(i+1); }, pauseAfter(sentences[i]));
+    };
+    utter.onerror = () => { if(isPlaying && !isPaused) speakSentence(i+1); };
+    speechSynthesis.speak(utter);
+    playStatus.textContent = 'Reading ' + (i+1) + ' / ' + sentences.length;
+  }
+
+  function startReadingFrom(i){
+    speechSynthesis.cancel();
+    isPlaying = true;
+    isPaused = false;
+    setPlayIcon(true);
+    waveform.classList.add('live');
+    stopBtn.disabled = false;
+    speakSentence(i);
+  }
+
+  function stopReading(){
+    speechSynthesis.cancel();
+    isPlaying = false;
+    isPaused = false;
+    setPlayIcon(false);
+    waveform.classList.remove('live');
+    stopBtn.disabled = true;
+    playStatus.textContent = '';
+    sentenceSpans.forEach(s => s.classList.remove('active'));
+  }
+
+  function setPlayIcon(playing){
+    playBtn.innerHTML = playing
+      ? '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  }
+
+  playBtn.addEventListener('click', () => {
+    if(!sentences.length) return;
+    if(isPlaying && !isPaused){
+      speechSynthesis.pause();
+      isPaused = true;
+      setPlayIcon(false);
+      waveform.classList.remove('live');
+      playStatus.textContent = 'Paused';
+      return;
+    }
+    if(isPaused){
+      speechSynthesis.resume();
+      isPaused = false;
+      isPlaying = true;
+      setPlayIcon(true);
+      waveform.classList.add('live');
+      playStatus.textContent = 'Reading ' + (currentIndex+1) + ' / ' + sentences.length;
+      return;
+    }
+    startReadingFrom(currentIndex || 0);
+  });
+
+  stopBtn.addEventListener('click', () => { currentIndex = 0; stopReading(); });
+
+})();
+</script>
+</body>
+</html>
